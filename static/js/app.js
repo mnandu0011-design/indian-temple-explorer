@@ -238,7 +238,7 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
        await supabaseClient.auth.signOut(); show('Password updated. Please sign in with your new password.');
        setMode('login');
      };
-     $('[data-auth-mode]', host).forEach((b) => b.onclick = () => setMode(b.dataset.authMode));
+     host.querySelectorAll('[data-auth-mode]').forEach((b) => b.onclick = () => setMode(b.dataset.authMode));
      $('#auth-signout')?.addEventListener('click', async () => { const {error}=await supabaseClient.auth.signOut(); show(error ? error.message : 'You have signed out.', !!error); });
      $('#auth-signout')?.toggleAttribute('hidden', !session);
    };
