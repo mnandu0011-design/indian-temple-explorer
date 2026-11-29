@@ -81,3 +81,16 @@ The test checks every nav link, search, no-results, state filters, all ten templ
 - `tourism_data.csv` is shown exactly as supplied. It has no year for domestic arrivals and some values look unusual (e.g. Goa domestic 0.82 M); a data note is shown beside the charts.
 - A few photographs may still carry small stock-photo watermarks that were hard to see at thumbnail size (e.g. an "alamy" mark on some Kedarnath photos). Check them if you need clean images.
 - The map is a schematic outline for orientation, not an official boundary map.
+
+ 
+## Account access and temple assistant
+- Supabase Auth supports email/password sign-up, email confirmation, sign-in, password recovery and password updates on the `/login` page.
+- Profile and account rows are created by a database trigger. Login device metadata is stored only for the signed-in user; raw IP addresses and passwords are never stored in the application tables.
+- Public read access is enabled for temple and heritage records. Profile and login-device rows use per-user row-level security.
+- The temple assistant is a website-data FAQ helper limited to the ten featured temple records. It is not a general-purpose AI model.
+- Contact for login issues: mnandu00119@gmail.com.
+
+## Tourism time series
+- `data/tourism_yearly_stats.csv` contains all-India domestic and foreign tourist visits from official Ministry of Tourism publications for 2001–2025.
+- The year selector spans 2000–2026. 2000 and 2026 remain explicitly unavailable where a complete annual value is not published. 2025 domestic visits include the Kumbh Mela.
+- The original state-wise `tourism_data.csv` remains unchanged. Sources: Ministry of Tourism annual statistics and data compendium.
