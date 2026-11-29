@@ -24,7 +24,7 @@
       <a href="/india" data-link data-nav="india">India</a>
       <a href="/states" data-link data-nav="states">All States</a>
       <a href="/temples" data-link data-nav="temples">Famous Temples</a>
-      <a href="/about" data-link data-nav="about">About</a>
+      <a href="/about" data-link data-nav="about">About</a>\n      <a href="/login" data-link data-nav="login">Login</a>
     </nav>
     <div class="header-actions">
       <button class="icon-btn" id="search-open" type="button" aria-label="Search temples" aria-haspopup="dialog">
@@ -50,6 +50,15 @@
 </div>
 
 <main id="app" tabindex="-1"></main>
+<div class="temple-chat">
+  <section id="temple-chat-panel" class="temple-chat-panel" aria-label="Temple website assistant" hidden>
+    <header><div><b>Temple Assistant</b><small>Answers from this website's temple data</small></div><button id="temple-chat-close" type="button" aria-label="Close assistant">×</button></header>
+    <div id="temple-chat-messages" class="temple-chat-messages" aria-live="polite"><p class="chat-message assistant">Namaste! Ask me about the temples featured on this website, their locations, or how many temple records are included.</p></div>
+    <div class="chat-prompts"><button type="button" data-chat-question="How many temples are on this website?">Temple count</button><button type="button" data-chat-question="List all temples">List temples</button></div>
+    <form id="temple-chat-form"><input id="temple-chat-input" maxlength="300" placeholder="Ask about these temples…" required aria-label="Ask a temple question"><button type="submit">Send</button></form>
+  </section>
+  <button id="temple-chat-toggle" class="temple-chat-toggle" type="button" aria-label="Open temple assistant">Ask about temples</button>
+</div>
 
 <footer class="site-footer">
   <div class="wrap footer-grid">
@@ -76,6 +85,7 @@
   <button type="button" class="lb-btn lb-next" id="lb-next" aria-label="Next photo">&#10095;</button>
 </div>
 <noscript><p style="padding:2rem;color:#f3e8cf">Bharat Temple Darshan needs JavaScript to run.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/static/js/app.js" defer></script>
 </body>
 </html>
