@@ -276,6 +276,51 @@ def api_tourism():
     })
 
 
+@app.get("/api/tourism/yearly")
+def api_tourism_yearly():
+    rows = read_csv("tourism_yearly_stats.csv")
+    by_year = {int(r["year"]): {
+        "year": int(r["year"]),
+        "domestic_millions": float(r["domestic_visits_millions"]) if r["domestic_visits_millions"] else None,
+        "foreign_millions": float(r["foreign_visits_millions"]) if r["foreign_visits_millions"] else None,
+        "status": r["data_status"], "source": r["source_name"], "source_url": r["source_url"], "notes": r["notes"]
+    } for r in rows}
+    return jsonify({
+        "years": [{"year": y, **by_year.get(y, {"domestic_millions": None, "foreign_millions": None, "status": "not_published", "source": None, "source_url": None, "notes": "No complete annual figure is available in the selected official source."})} for y in range(2000, 2027)],
+        "note": "Annual all-India tourist visits, in millions. Years without a published figure remain blank; 2026 is not a complete annual total."
+    })
+
+
+@app.post("/api/chat")
+def api_chat():
+    payload = request.get_json(silent=True) or {}
+    question = re.sub(r"\\s+", " ", str(payload.get("question", ""))).strip()[:300]
+    if not question:
+        return jsonify({"answer": "Please ask a question about the temples on this website."}), 400
+    q = question.lower()
+    if any(term in q for term in ("how many temple", "temple count", "number of temple", "how many are there", "how many temples")):
+        return jsonify({"answer": f"This website currently features {len(TEMPLES)} temple pages. It also includes {len(ROWS['heritage'])} cultural heritage records."})
+    if any(term in q for term in ("list all temple", "name all temple", "which temples", "temple names", "list temples")):
+        return jsonify({"answer": "The featured temples are: " + "; ".join(t["name"] + " — " + t["city"] + ", " + t["state"] for t in TEMPLES) + "."})
+    tokens = [x for x in re.findall(r"[a-z0-9]+", q) if len(x) > 2 and x not in {"the","and","for","about","tell","show","give","what","where","when","does","this","website","temple","history","information","details","please","can","you","who","with","from","know","have","are","its"}]
+    scored = []
+    for t in TEMPLES:
+        hay = " ".join([t["name"], t["city"], t["district"], t["state"], t["deity"], t["region"], " ".join(t["keywords"]), " ".join(t["circuits"])]).lower()
+        score_value = sum(3 if tok in t["name"].lower() else 2 if tok in hay else 0 for tok in tokens)
+        if score_value:
+            scored.append((score_value, t))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    if scored:
+        t = scored[0][1]
+        answer = f"{t['name']} is in {t['city']}, {t['state']}. {t.get('summary','')} Deity/significance: {t.get('deity','Information not listed')}."
+        if any(x in q for x in ("history","historical","built","century")):
+            answer += " Historical background: " + " ".join(t.get("history", {}).get("documented", [])[:2])
+        if any(x in q for x in ("festival","celebration")):
+            answer += " Festivals: " + "; ".join(f.get("n","") for f in t.get("festivals", []))
+        return jsonify({"answer": answer.strip()})
+    return jsonify({"answer": "I can answer only questions about the temples and temple information published on Bharat Temple Darshan. Try asking about a featured temple, its location, history, deity, festivals, or the number of temples on this website.", "in_scope": False})
+
+
 @app.get("/api/map")
 def api_map():
     points = []
