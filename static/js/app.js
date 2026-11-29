@@ -567,10 +567,26 @@ async function tabDataset(body, name) {
 }
 async function tabTourism(body) {
   const d = await api('/api/tourism');
-  let metric = 'domestic_millions', q = '', sortKey = 'value', dir = -1;
-  body.innerHTML = `<div class="notice"><b>Data note.</b> ${esc(d.note)}</div>
+  const yearly = await api('/api/tourism/yearly');
+  let metric = 'domestic_millions';
+  let selectedYear = 2025;
+  let q = '', sortKey = 'value', dir = -1;
+  const yearData = new Map(yearly.years.map((r) => [r.year, r]));
+  body.innerHTML = `<div class="notice"><b>State data note.</b> ${esc(d.note)}</div>
    <div class="filters"><label>Chart metric <select id="t-metric" class="field"><option value="domestic_millions">Domestic arrivals (millions)</option><option value="foreign_2023">Foreign arrivals (2023)</option></select></label><input id="t-q" type="search" placeholder="Filter states..." aria-label="Filter states"></div>
-   <div class="two-col" style="align-items:start"><div><h2 id="t-title"></h2><div class="bars" id="t-bars"></div><p class="muted sans" style="font-size:.82rem">&#10022; marks states with a featured temple. Select a state name to open its page.</p></div><div><h2>Data table</h2><div class="table-wrap" style="max-height:620px;overflow:auto"><table id="t-table"></table></div></div></div>`;
+   <div class="two-col" style="align-items:start"><div><h2 id="t-title"></h2><div class="bars" id="t-bars"></div><p class="muted sans" style="font-size:.82rem">&#10022; marks states with a featured temple. Select a state name to open its page.</p></div><div><h2>Data table</h2><div class="table-wrap" style="max-height:620px;overflow:auto"><table id="t-table"></table></div></div></div>
+   <section class="yearly-tourism">
+     <h2>India tourism timeline (2000–2026)</h2>
+     <p class="muted sans">Annual all-India tourist visits, in millions. This is a separate national time series, not the state-wise CSV above.</p>
+     <div class="filters">
+       <label>Year <select id="t-year" class="field">${yearly.years.map(r => `<option value="${r.year}" ${r.year===selectedYear?'selected':''}>${r.year}</option>`).join('')}</select></label>
+       <label>Metric <select id="t-year-metric" class="field"><option value="domestic_millions">Domestic visits</option><option value="foreign_millions">Foreign visits</option></select></label>
+     </div>
+     <div class="yearly-summary" id="t-year-summary" aria-live="polite"></div>
+     <div class="yearly-chart" id="t-year-chart" aria-label="Annual tourism visits chart"></div>
+     <p class="notice" id="t-year-note">${esc(yearly.note)}</p>
+     <p class="muted sans" style="font-size:.82rem">Source: Ministry of Tourism, Government of India. Missing values are left blank rather than estimated. Verify the linked official annual publication before citing figures.</p>
+   </section>`;
   const draw = () => {
     const rows = d.rows.filter((r) => !q || (r.state + ' ' + r.highlights).toLowerCase().includes(q));
     const val = (r) => r[metric]; const max = Math.max(...d.rows.map((r) => val(r) || 0));
@@ -580,10 +596,27 @@ async function tabTourism(body) {
     const sorted = [...rows].sort((a, b) => sortKey === 'state' ? dir * a.state.localeCompare(b.state) : dir * ((a[sortKey === 'value' ? metric : sortKey] || 0) - (b[sortKey === 'value' ? metric : sortKey] || 0)));
     $('#t-table').innerHTML = `<thead><tr><th data-k="state">State</th><th data-k="domestic_millions">Domestic (M)</th><th data-k="foreign_2023">Foreign (2023)</th><th>Highlights</th></tr></thead><tbody>${sorted.map((r) => `<tr><td><a href="/states/${esc(r.slug)}" data-link>${esc(r.state)}</a></td><td>${fmt(r.domestic_millions)}</td><td>${fmt(r.foreign_2023)}</td><td>${esc(r.highlights)}</td></tr>`).join('')}</tbody>`;
   };
+  const drawYear = () => {
+    const row = yearData.get(selectedYear);
+    const field = $('#t-year-metric').value;
+    const value = row?.[field];
+    const label = field === 'domestic_millions' ? 'Domestic visits' : 'Foreign visits';
+    const status = row?.status === 'not_published' ? 'Not available in the loaded official annual dataset' : row?.status === 'revised' ? 'Revised official figure' : 'Official published figure';
+    $('#t-year-summary').innerHTML = `<div class="stat"><b>${value == null ? 'Not available' : fmt(value)}</b><span>${label} (millions) · ${selectedYear}</span></div><p class="muted sans">${esc(status)}. ${esc(row?.notes || '')}</p>${row?.source_url ? `<a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">Open source publication ↗</a>` : ''}`;
+    const vals = yearly.years.map(r => r[field]).filter(v => v != null);
+    const chartMax = Math.max(1,...vals);
+    $('#t-year-chart').innerHTML = yearly.years.map(r => {
+      const v=r[field], h=v==null?0:Math.max(2,v/chartMax*100);
+      return `<button type="button" class="year-bar${r.year===selectedYear?' selected':''}${v==null?' unavailable':''}" data-year="${r.year}" title="${r.year}: ${v==null?'not available':fmt(v)+' million'}" aria-label="${r.year}: ${v==null?'not available':fmt(v)+' million'}"><span class="year-bar-fill" style="height:${h}%"></span><span class="year-bar-label">${r.year}</span></button>`;
+    }).join('');
+  };
   $('#t-metric').onchange = (e) => { metric = e.target.value; sortKey = 'value'; dir = -1; draw(); };
   $('#t-q').addEventListener('input', debounce((e) => { q = e.target.value.trim().toLowerCase(); draw(); }, 120));
   $('#t-table').addEventListener('click', (e) => { const th = e.target.closest('th[data-k]'); if (!th) return; if (sortKey === th.dataset.k) dir *= -1; else { sortKey = th.dataset.k; dir = sortKey === 'state' ? 1 : -1; } draw(); });
-  draw();
+  $('#t-year').onchange = (e) => { selectedYear = Number(e.target.value); drawYear(); };
+  $('#t-year-metric').onchange = drawYear;
+  $('#t-year-chart').addEventListener('click', (e) => { const b=e.target.closest('[data-year]'); if(!b)return;selectedYear=Number(b.dataset.year);$('#t-year').value=String(selectedYear);drawYear(); });
+  draw(); drawYear();
 }
 
 // ------------------------------------------------------------------ ABOUT
