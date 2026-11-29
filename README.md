@@ -91,6 +91,6 @@ The test checks every nav link, search, no-results, state filters, all ten templ
 - Contact for login issues: mnandu00119@gmail.com.
 
 ## Tourism time series
-- `data/tourism_yearly_stats.csv` contains all-India domestic and foreign tourist visits from official Ministry of Tourism publications for 2001–2025.
-- The year selector spans 2000–2026. 2000 and 2026 remain explicitly unavailable where a complete annual value is not published. 2025 domestic visits include the Kumbh Mela.
+- `data/tourism_yearly_stats.csv` contains the years explicitly tabulated in the official Ministry of Tourism series: 2001 and 2011–2025. Years 2000 and 2002–2010 are left blank because they are not included in that table; 2026 is not a complete annual total.
+- The year selector spans 2000–2026. 2025 domestic visits include the Kumbh Mela. Figures are all-India visits, not unique people.
 - The original state-wise `tourism_data.csv` remains unchanged. Sources: Ministry of Tourism annual statistics and data compendium.
