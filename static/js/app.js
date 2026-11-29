@@ -286,6 +286,7 @@ const routes = [
   [/^\/temple\/([a-z0-9-]+)\/?$/, viewTemple, 'temples'],
   [/^\/about\/?$/, viewAbout, 'about'],
   [/^\/login\/?$/, viewLogin, 'login'],
+  [/^\/profile\/?$/, viewProfile, 'login'],
 ];
 function go(url, replace = false) { history[replace ? 'replaceState' : 'pushState']({}, '', url); render(); }
 async function render(restoreScroll = false) {
