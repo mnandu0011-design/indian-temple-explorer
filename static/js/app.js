@@ -7,6 +7,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const app = $('#app');
+const SUPABASE_URL = 'https://snhxezwyymoyhpecrucj.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_1-YLmqurY-339E_nho5zbQ_gEId6giE';
+const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
 const cache = new Map();
 let navToken = 0;
 
@@ -144,11 +148,94 @@ document.addEventListener('keydown', (e) => {
 });
 
 // nav toggle
-const navEl = $('#main-nav'), navBtn = $('#nav-toggle');
+const navEl = $('#main-nav'), navBtn = $('#nav-toggle');\ninitTempleChat();
 navBtn.onclick = () => { const o = navEl.classList.toggle('open'); navBtn.setAttribute('aria-expanded', o); navBtn.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
 function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-expanded', 'false'); }
 
-// ------------------------------------------------------------------ router
+
+ // --------------------------------------------------------------- AUTHENTICATION
+ async function viewLogin() {
+   setMeta('Login', 'Sign in or create a Bharat Temple Darshan account.');
+   const { data: { session } } = supabaseClient ? await supabaseClient.auth.getSession() : { data: { session: null } };
+   const mode = qs().get('mode') || (location.hash.includes('type=recovery') ? 'recovery' : 'login');
+   const confirmed = qs().get('confirmed') === '1';
+   app._after = () => {
+     const host = $('#auth-card');
+     const status = $('#auth-status');
+     const show = (message, bad = false) => { status.textContent = message; status.className = 'auth-status' + (bad ? ' error' : ''); };
+     const setMode = (m) => {
+       const u = new URL(location.href); u.searchParams.set('mode', m); history.replaceState({}, '', u.pathname + u.search);
+       $('#auth-login').hidden = m !== 'login'; $('#auth-signup').hidden = m !== 'signup'; $('#auth-forgot').hidden = m !== 'forgot'; $('#auth-recovery').hidden = m !== 'recovery';
+       $('#auth-mode-title').textContent = ({login:'Welcome back',signup:'Create your account',forgot:'Reset your password',recovery:'Choose a new password'})[m] || 'Account';
+       show('');
+     };
+     if (!supabaseClient) { show('Authentication could not start. Please refresh this page.', true); return; }
+     setMode(mode);
+     if (confirmed) show('Your email confirmation link was accepted. You can now sign in.');
+     if (session && mode === 'login') show('You are already signed in.');
+     $('#auth-login').onsubmit = async (e) => {
+       e.preventDefault(); const fd = new FormData(e.currentTarget); show('Signing in…');
+       const { data, error } = await supabaseClient.auth.signInWithPassword({ email: fd.get('email'), password: fd.get('password') });
+       if (error) return show(error.message, true);
+       await saveLoginDevice(data.user);
+       show('Signed in successfully.'); setTimeout(() => go('/'), 500);
+     };
+     $('#auth-signup').onsubmit = async (e) => {
+       e.preventDefault(); const fd = new FormData(e.currentTarget); show('Sending confirmation email…');
+       const { data, error } = await supabaseClient.auth.signUp({ email: fd.get('email'), password: fd.get('password'), options: { data: { full_name: fd.get('full_name') }, emailRedirectTo: location.origin + '/login?confirmed=1' } });
+       if (error) return show(error.message, true);
+       show(data.session ? 'Account created. You are signed in.' : 'Account created. Check your email and click the confirmation link before signing in.');
+     };
+     $('#auth-forgot').onsubmit = async (e) => {
+       e.preventDefault(); const fd = new FormData(e.currentTarget); show('Sending password reset link…');
+       const { error } = await supabaseClient.auth.resetPasswordForEmail(fd.get('email'), { redirectTo: location.origin + '/login?mode=recovery' });
+       show(error ? error.message : 'If that email belongs to an account, a password reset link has been sent. Check your inbox.', !!error);
+     };
+     $('#auth-recovery').onsubmit = async (e) => {
+       e.preventDefault(); const fd = new FormData(e.currentTarget); if (fd.get('password') !== fd.get('confirm_password')) return show('The passwords do not match.', true);
+       show('Updating password…'); const { error } = await supabaseClient.auth.updateUser({ password: fd.get('password') });
+       if (error) return show(error.message, true);
+       await supabaseClient.auth.signOut(); show('Password updated. Please sign in with your new password.');
+       setMode('login');
+     };
+     $('[data-auth-mode]', host).forEach((b) => b.onclick = () => setMode(b.dataset.authMode));
+     $('#auth-signout')?.addEventListener('click', async () => { const {error}=await supabaseClient.auth.signOut(); show(error ? error.message : 'You have signed out.', !!error); });
+     $('#auth-signout')?.toggleAttribute('hidden', !session);
+   };
+   return `<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/" data-link>Home</a> / Account</div><h1>Account access</h1><p>Sign in to your Bharat Temple Darshan account.</p></div></div>
+   <section class="block"><div class="wrap auth-wrap"><div class="card auth-card" id="auth-card">
+     <div class="auth-heading"><span class="eyebrow">BHARAT TEMPLE DARSHAN</span><h2 id="auth-mode-title">Welcome back</h2></div>
+     <form id="auth-login" class="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn btn-gold" type="submit">Sign in</button><button class="text-btn" type="button" data-auth-mode="forgot">Forgot password?</button><button class="text-btn" type="button" data-auth-mode="signup">Create a new account</button></form>
+     <form id="auth-signup" class="auth-form" hidden><label>Full name<input name="full_name" autocomplete="name" required maxlength="100"></label><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn btn-gold" type="submit">Create account</button><button class="text-btn" type="button" data-auth-mode="login">Already have an account? Sign in</button></form>
+     <form id="auth-forgot" class="auth-form" hidden><label>Email<input name="email" type="email" autocomplete="email" required></label><button class="btn btn-gold" type="submit">Send password reset link</button><button class="text-btn" type="button" data-auth-mode="login">Back to sign in</button></form>
+     <form id="auth-recovery" class="auth-form" hidden><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><label>Confirm new password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn btn-gold" type="submit">Change password</button></form>
+     <p id="auth-status" class="auth-status" aria-live="polite"></p><button id="auth-signout" class="btn btn-ghost btn-sm" type="button" hidden>Sign out</button>
+     <div class="auth-contact">Having trouble signing in? Contact <a href="mailto:mnandu00119@gmail.com">mnandu00119@gmail.com</a></div>
+   </div></div></section>`;
+ }
+ async function saveLoginDevice(user) {
+   if (!supabaseClient || !user) return;
+   const ua = navigator.userAgent || '';
+   const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Other';
+   const device_type = /Mobi|Android/i.test(ua) ? 'mobile' : /iPad|Tablet/i.test(ua) ? 'tablet' : 'desktop';
+   const operating_system = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Other';
+   await supabaseClient.from('login_devices').insert({ user_id:user.id, device_type, browser, operating_system, screen_width:Math.min(screen.width || 0,10000), screen_height:Math.min(screen.height || 0,10000), timezone:Intl.DateTimeFormat().resolvedOptions().timeZone, language:(navigator.language || '').slice(0,35), user_agent:ua.slice(0,500) });
+ }
+ 
+ // ----------------------------------------------------------- TEMPLE CHAT
+ function initTempleChat() {
+   const panel=$('#temple-chat-panel'), toggle=$('#temple-chat-toggle'), close=$('#temple-chat-close'), form=$('#temple-chat-form'), input=$('#temple-chat-input'), messages=$('#temple-chat-messages');
+   if(!panel || panel.dataset.ready) return; panel.dataset.ready='1';
+   const add=(who, text)=>{const p=document.createElement('p');p.className='chat-message '+who;p.textContent=text;messages.appendChild(p);messages.scrollTop=messages.scrollHeight;};
+   toggle.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)input.focus();}; close.onclick=()=>panel.hidden=true;
+   form.onsubmit=async(e)=>{e.preventDefault();const question=input.value.trim();if(!question)return;add('user',question);input.value='';input.disabled=true;
+     try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({question})});const d=await r.json();add('assistant',d.answer||'I could not find that in the temple website data.');}
+     catch(_){add('assistant','The temple assistant is temporarily unavailable. Please try again.');}
+     finally{input.disabled=false;input.focus();}
+   };
+   $('[data-chat-question]',panel).forEach(b=>b.onclick=()=>{input.value=b.dataset.chatQuestion;form.requestSubmit();});
+ }
+ \n// ------------------------------------------------------------------ router
 const routes = [
   [/^\/$/, viewHome, 'home'],
   [/^\/india\/?$/, viewIndia, 'india'],
