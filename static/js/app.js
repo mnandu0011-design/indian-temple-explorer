@@ -148,7 +148,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 // nav toggle
-const navEl = $('#main-nav'), navBtn = $('#nav-toggle');\ninitTempleChat();
+const navEl = $('#main-nav'), navBtn = $('#nav-toggle');
+initTempleChat();
 navBtn.onclick = () => { const o = navEl.classList.toggle('open'); navBtn.setAttribute('aria-expanded', o); navBtn.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
 function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-expanded', 'false'); }
 
@@ -235,7 +236,8 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
    };
    $('[data-chat-question]',panel).forEach(b=>b.onclick=()=>{input.value=b.dataset.chatQuestion;form.requestSubmit();});
  }
- \n// ------------------------------------------------------------------ router
+ 
+// ------------------------------------------------------------------ router
 const routes = [
   [/^\/$/, viewHome, 'home'],
   [/^\/india\/?$/, viewIndia, 'india'],
