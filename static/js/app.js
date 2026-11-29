@@ -154,6 +154,45 @@ navBtn.onclick = () => { const o = navEl.classList.toggle('open'); navBtn.setAtt
 function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-expanded', 'false'); }
 
 
+ // --------------------------------------------------------------- USER PROFILE
+ async function viewProfile() {
+   setMeta('My Profile', 'View and update your Bharat Temple Darshan account details.');
+   app._after = () => {
+     const status = $('#profile-status');
+     const form = $('#profile-form');
+     const show = (message, bad = false) => { status.textContent = message; status.className = 'auth-status' + (bad ? ' error' : ''); };
+     if (!supabaseClient) { show('Authentication is unavailable. Please refresh.', true); return; }
+     supabaseClient.auth.getUser().then(async ({ data, error }) => {
+       if (error || !data.user) { go('/login'); return; }
+       const user = data.user;
+       $('#profile-email').textContent = user.email || 'Not available';
+       const { data: profile, error: profileError } = await supabaseClient.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
+       if (profileError) show('Could not load profile details: ' + profileError.message, true);
+       form.elements.full_name.value = profile?.display_name || user.user_metadata?.full_name || '';
+       form.onsubmit = async (e) => {
+         e.preventDefault();
+         const fullName = form.elements.full_name.value.trim();
+         if (!fullName) return show('Please enter your name.', true);
+         show('Saving profile…');
+         const { error: updateError } = await supabaseClient.from('profiles').upsert({ id: user.id, display_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+         if (updateError) return show('Could not save profile: ' + updateError.message, true);
+         const { error: metadataError } = await supabaseClient.auth.updateUser({ data: { full_name: fullName } });
+         show(metadataError ? 'Profile saved, but account display details could not be refreshed: ' + metadataError.message : 'Your profile has been updated.', !!metadataError);
+       };
+       $('#profile-signout').onclick = async () => { const { error: signoutError } = await supabaseClient.auth.signOut(); if (signoutError) show(signoutError.message, true); else go('/login'); };
+     });
+   };
+   return `<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/" data-link>Home</a> / My Profile</div><h1>My Profile</h1><p>Manage your Bharat Temple Darshan account.</p></div></div>
+   <section class="block"><div class="wrap auth-wrap"><div class="card auth-card">
+     <div class="auth-heading"><span class="eyebrow">YOUR ACCOUNT</span><h2>Profile details</h2></div>
+     <p><b>Email address</b><br><span id="profile-email">Loading…</span></p>
+     <form id="profile-form" class="auth-form"><label>Full name<input name="full_name" maxlength="100" autocomplete="name" required></label><button class="btn btn-gold" type="submit">Save profile</button></form>
+     <p id="profile-status" class="auth-status" aria-live="polite"></p>
+     <p><a class="text-btn" href="/login?mode=forgot" data-link>Change forgotten password</a></p>
+     <button id="profile-signout" class="btn btn-ghost btn-sm" type="button">Sign out</button>
+   </div></div></section>`;
+ }
+ 
  // --------------------------------------------------------------- AUTHENTICATION
  async function viewLogin() {
    setMeta('Login', 'Sign in or create a Bharat Temple Darshan account.');
