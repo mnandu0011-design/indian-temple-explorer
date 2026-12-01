@@ -300,3 +300,6 @@ tr:hover td{background:rgba(232,189,69,.05)}
 
 /* Dedicated login and dashboard pages use the site's existing maroon, temple-brown and gold palette. */
 .auth-card{box-shadow:var(--shadow)}.auth-heading .eyebrow,.eyebrow{color:var(--gold);font:700 .75rem var(--sans);letter-spacing:.2em;text-transform:uppercase}.auth-card .tabs button{flex:1}.auth-card .text-btn{align-self:flex-start}.auth-form button[type=submit]{justify-content:center}.device-item{border-color:var(--line)}
+
+/* Real geographic basemap for India and temple detail maps */
+.leaflet-map{width:100%;height:480px;min-height:320px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:#e9e4d8;z-index:1}.map-box .leaflet-map{height:230px;min-height:200px}.leaflet-container{font-family:var(--sans);background:#e9e4d8}.leaflet-control-attribution{font-size:10px!important}@media(max-width:600px){.leaflet-map{height:390px}}
