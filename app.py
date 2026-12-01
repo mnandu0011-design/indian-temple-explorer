@@ -351,6 +351,9 @@ PAGE_RE = re.compile(r"^(/|/india|/states|/temples|/about)$")
 @app.get("/states")
 @app.get("/temples")
 @app.get("/about")
+@app.get("/login")
+@app.get("/profile")
+@app.get("/dashboard")
 def page():
     return send_from_directory(BASE / "templates", "index.html")
 
