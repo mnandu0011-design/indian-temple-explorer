@@ -19,6 +19,15 @@ BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0  # avoid stale cached frontend JS/CSS during active development
+
+
+@app.after_request
+def prevent_stale_page_assets(response):
+    if request.path == "/" or request.path in {"/india", "/states", "/temples", "/about", "/login", "/dashboard", "/profile"} or request.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 app.json.ensure_ascii = False
 
 from backend.auth import account_bp
