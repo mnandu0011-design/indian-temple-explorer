@@ -331,7 +331,7 @@ def api_chat():
         # Use the AI only after matching the question to a temple in this website.
         # The assistant receives only this project's temple JSON and optional sheet rows.
         try:
-            ai_answer = answer_temple_question(question, TEMPLES)
+            ai_answer = answer_temple_question(question, scored[0][1])
         except Exception:
             ai_answer = None
         if ai_answer:
