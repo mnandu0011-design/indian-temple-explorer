@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#170D08">
+<title>My Dashboard | Bharat Temple Darshan</title>
+<link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+<header class="site-header"><div class="wrap header-inner">
+<a class="brand" href="/"><span class="brand-mark">▲</span><span class="brand-text"><b>BHARAT</b> TEMPLE DARSHAN</span></a>
+<nav class="main-nav" style="display:flex"><a href="/">Home</a><a href="/temples">Famous Temples</a><a class="active" href="/dashboard">My Dashboard</a></nav>
+</div></header>
+<main>
+<section class="page-head"><div class="wrap"><div class="eyebrow">PERSONAL ACCOUNT</div><h1>My Dashboard</h1><p>Manage your profile and review your account activity.</p></div></section>
+<section class="block"><div class="wrap dashboard-wrap">
+<div class="dashboard-welcome card"><span class="eyebrow">WELCOME BACK</span><h2 id="dash-name">Loading your account…</h2><p id="dash-email">Please wait</p><span class="account-pill">Bharat Temple Darshan Member</span></div>
+<div class="dashboard-grid">
+<section class="card dashboard-card"><div class="dash-card-head"><span class="eyebrow">ACCOUNT INFORMATION</span><h2>Account details</h2></div>
+<dl class="account-details"><div><dt>Email address</dt><dd id="account-email">Loading…</dd></div><div><dt>Email verification</dt><dd id="account-verified">Checking…</dd></div><div><dt>Account created</dt><dd id="account-created">Loading…</dd></div><div><dt>Last sign in</dt><dd id="account-last-login">Loading…</dd></div></dl></section>
+<section class="card dashboard-card"><div class="dash-card-head"><span class="eyebrow">EDIT PROFILE</span><h2>Personal details</h2></div>
+<form id="profile-form" class="auth-form"><label>Your full name<input name="full_name" maxlength="100" required></label><button class="btn btn-gold" type="submit">Save changes</button></form><p id="profile-message" class="auth-status" aria-live="polite"></p></section>
+</div>
+<section class="card dashboard-card"><div class="dash-card-head"><span class="eyebrow">SECURITY</span><h2>Login device information</h2><p>Recent devices used to sign in to your account.</p></div><div id="device-list"><p class="muted">Loading device history…</p></div></section>
+<div class="dashboard-actions"><a class="btn btn-ghost" href="/">Back to website</a><button id="logout-btn" class="btn btn-ghost" type="button">Logout</button></div>
+<p id="dashboard-error" class="auth-status error" aria-live="polite"></p>
+</div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/static/js/account-pages.js"></script>
+</body></html>
