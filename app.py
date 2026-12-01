@@ -136,7 +136,7 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://snhxezwyymoyhpecrucj").rs
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
 
 
-def supabase_call(path, access_token, method="GET", payload=None):
+def supabase_call(path, access_token, method="GET", payload=None, prefer=None):
     if not SUPABASE_PUBLISHABLE_KEY:
         raise RuntimeError("Backend is missing SUPABASE_PUBLISHABLE_KEY configuration.")
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -149,6 +149,7 @@ def supabase_call(path, access_token, method="GET", payload=None):
             "Authorization": "Bearer " + access_token,
             "Content-Type": "application/json",
             "Accept": "application/json",
+            **({"Prefer": prefer} if prefer else {}),
         },
     )
     try:
@@ -208,7 +209,7 @@ def api_update_profile():
         query = urllib.parse.urlencode({"on_conflict": "id"})
         supabase_call("/rest/v1/profiles?" + query, token, "POST", {
             "id": user["id"], "display_name": display_name
-        })
+        }, prefer="resolution=merge-duplicates,return=minimal")
         return jsonify({"ok": True, "display_name": display_name})
     except (ValueError, RuntimeError, urllib.error.URLError) as exc:
         return jsonify({"error": "Could not save profile: " + str(exc)}), 502
