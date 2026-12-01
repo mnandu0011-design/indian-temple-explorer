@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#170D08">
+<title>Login & Register | Bharat Temple Darshan</title>
+<link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+<header class="site-header"><div class="wrap header-inner">
+<a class="brand" href="/"><span class="brand-mark">▲</span><span class="brand-text"><b>BHARAT</b> TEMPLE DARSHAN</span></a>
+<nav class="main-nav" style="display:flex"><a href="/">Home</a><a href="/temples">Famous Temples</a><a class="active" href="/login">Login</a></nav>
+</div></header>
+<main id="account-main">
+<section class="page-head"><div class="wrap"><div class="eyebrow">BHARAT TEMPLE DARSHAN</div><h1>Your Account</h1><p>Sign in or create an account to manage your temple exploration profile.</p></div></section>
+<section class="block"><div class="wrap auth-wrap"><div class="card auth-card">
+<div class="auth-heading"><span class="eyebrow">WELCOME</span><h2 id="auth-title">Sign in to your account</h2><p class="muted">Continue your journey through India's sacred heritage.</p></div>
+<div class="tabs" role="tablist"><button class="on" id="tab-login" type="button">Login</button><button id="tab-register" type="button">Register</button></div>
+<form id="login-form" class="auth-form"><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button class="btn btn-gold" type="submit">Login</button><button id="forgot-btn" class="text-btn" type="button">Forgot password?</button></form>
+<form id="register-form" class="auth-form" hidden><label>Full name<input name="full_name" maxlength="100" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn btn-gold" type="submit">Create account</button></form>
+<form id="forgot-form" class="auth-form" hidden><label>Email address<input name="email" type="email" autocomplete="email" required></label><button class="btn btn-gold" type="submit">Send reset link</button><button id="back-login" class="text-btn" type="button">Back to login</button></form>
+<p id="auth-message" class="auth-status" aria-live="polite"></p>
+<div class="auth-contact"><a href="/">← Back to Bharat Temple Darshan</a></div>
+</div></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/static/js/account-pages.js"></script>
+</body></html>
