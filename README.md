@@ -94,3 +94,15 @@ The test checks every nav link, search, no-results, state filters, all ten templ
 - `data/tourism_yearly_stats.csv` contains the years explicitly tabulated in the official Ministry of Tourism series: 2001 and 2011–2025. Years 2000 and 2002–2010 are left blank because they are not included in that table; 2026 is not a complete annual total.
 - The year selector spans 2000–2026. 2025 domestic visits include the Kumbh Mela. Figures are all-India visits, not unique people.
 - The original state-wise `tourism_data.csv` remains unchanged. Sources: Ministry of Tourism annual statistics and data compendium.
+
+
+## Website-only AI temple assistant and Google Sheet
+The assistant is designed to answer only about the matched temple using the project's temple JSON and relevant Google Sheet rows. It must reject unrelated questions (including arithmetic and coding) and must say when a requested detail is absent from the website data.
+
+Set these Render environment variables; never commit real secrets:
+- OPENAI_API_KEY: a newly created OpenAI API key stored as a Render secret.
+- OPENAI_MODEL: optional; defaults to gpt-4.1-mini.
+- GOOGLE_SHEET_ID: optional; defaults to the sheet ID configured in backend/ai_assistant.py.
+- GOOGLE_SHEET_CSV_URL: optional; a public Google Sheets CSV export URL.
+
+The Google Sheet must be shared as "Anyone with the link — Viewer" for a public CSV export to work. If the sheet must remain private, use an authenticated Google Sheets API integration instead. Sheet rows are read-only and cached for five minutes. Never put an API key in browser JavaScript or GitHub.
