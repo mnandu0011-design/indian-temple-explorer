@@ -74,30 +74,46 @@ const recCard = (r, cfg) => {
 };
 
 // ------------------------------------------------------------------ map
-const OUTLINE = [[74.3,37.0],[75.9,36.9],[77.8,35.5],[78.9,34.3],[78.2,32.5],[79.0,31.0],[80.2,30.5],[81.0,30.2],[80.1,28.8],[81.9,27.9],[84.1,27.4],[87.0,26.6],[88.1,26.5],[88.9,27.3],[89.8,26.8],[92.0,26.9],[94.3,28.6],[96.1,29.3],[97.3,28.2],[95.9,27.0],[96.0,26.0],[94.6,24.3],[93.4,22.9],[92.2,23.3],[92.1,24.1],[91.2,23.7],[89.8,25.2],[88.8,25.2],[88.2,24.6],[88.4,22.8],[89.0,21.7],[87.0,21.5],[86.5,20.0],[85.0,19.2],[83.0,17.3],[80.3,15.5],[80.2,13.0],[79.9,11.5],[79.3,10.3],[78.2,8.9],[77.5,8.1],[76.5,8.7],[75.7,11.3],[74.8,12.9],[74.0,15.0],[73.3,17.5],[72.8,19.5],[72.7,21.0],[72.2,21.2],[70.0,20.8],[69.0,22.3],[70.0,22.9],[68.2,23.7],[70.0,24.2],[71.0,24.6],[70.1,25.8],[69.5,26.8],[71.0,27.8],[72.8,29.5],[74.0,31.0],[74.6,32.0],[74.3,34.0],[73.4,35.0]];
-const proj = (lon, lat) => [(lon - 67.5) * 17.5, (37.5 - lat) * 19];
+// ------------------------------------------------------------------ accurate interactive India maps (Leaflet + OpenStreetMap)
 function mapSvg({ heritage = [], temples = [], focus = null }) {
-  const path = OUTLINE.map(([lo, la], i) => `${i ? 'L' : 'M'}${proj(lo, la).map((n) => n.toFixed(1)).join(' ')}`).join('') + 'Z';
-  const dots = heritage.map((p, i) => { const [x, y] = proj(p.lon, p.lat);
-    return `<circle class="dot${/temple/i.test(p.type) ? ' tmp' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" data-tip="${esc(p.name)} &middot; ${esc(p.place)}, ${esc(p.state)} (${esc(p.type)})"></circle>`; }).join('');
-  const tm = temples.map((t) => { const [x, y] = proj(t.lon, t.lat);
-    const r = focus === t.slug ? 9 : 6.5;
-    return `<a href="/temple/${esc(t.slug)}" data-link aria-label="${esc(t.name)}"><circle class="tm" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" data-tip="${esc(t.name)} (${esc(t.state)})"></circle></a>`; }).join('');
-  return `<div class="map-wrap"><svg class="map-svg" viewBox="0 0 540 610" role="img" aria-label="Schematic map of India with heritage sites and featured temples"><path class="out" d="${path}"></path>${dots}${tm}</svg><div class="tip"></div></div>`;
+  const data = esc(JSON.stringify({ heritage, temples, focus }));
+  return `<div class="leaflet-map" data-map-data="${data}" role="application" aria-label="Interactive map of India with heritage sites and featured temples"></div>`;
 }
 function wireTips(root) {
-  $$('.map-wrap', root).forEach((w) => {
-    const tip = $('.tip', w);
-    w.addEventListener('pointermove', (e) => {
-      const t = e.target.closest('[data-tip]');
-      if (!t) { tip.style.display = 'none'; return; }
-      const b = w.getBoundingClientRect();
-      tip.textContent = t.getAttribute('data-tip');
-      tip.style.display = 'block';
-      tip.style.left = Math.min(e.clientX - b.left + 12, b.width - 200) + 'px';
-      tip.style.top = (e.clientY - b.top + 12) + 'px';
+  $$('.leaflet-map:not([data-map-ready])', root).forEach((el) => {
+    if (!window.L) { el.textContent = 'The map could not load. Please refresh the page.'; return; }
+    let data;
+    try { data = JSON.parse(el.dataset.mapData || '{}'); } catch (_) { el.textContent = 'Map data could not be read.'; return; }
+    el.dataset.mapReady = '1';
+    const map = L.map(el, { scrollWheelZoom: false, preferCanvas: true, zoomControl: true }).setView([22.5, 79.0], data.focus ? 6 : 4.5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const heritageLayer = L.layerGroup().addTo(map);
+    (data.heritage || []).forEach((p) => {
+      if (!Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lon))) return;
+      const marker = L.circleMarker([Number(p.lat), Number(p.lon)], {
+        radius: 4, color: '#170D08', weight: 1, fillColor: /temple/i.test(p.type || '') ? '#e79ab0' : '#c8a85a', fillOpacity: .88
+      });
+      marker.bindTooltip([p.name, p.place, p.state, p.type].filter(Boolean).join(' · '));
+      marker.addTo(heritageLayer);
     });
-    w.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    const templeLayer = L.layerGroup().addTo(map);
+    (data.temples || []).forEach((t) => {
+      if (!Number.isFinite(Number(t.lat)) || !Number.isFinite(Number(t.lon))) return;
+      const marker = L.circleMarker([Number(t.lat), Number(t.lon)], {
+        radius: data.focus === t.slug ? 9 : 7, color: '#6e2433', weight: 2, fillColor: '#e8bd45', fillOpacity: 1
+      });
+      marker.bindTooltip(t.name + ' · ' + t.state);
+      marker.on('click', () => { location.href = '/temple/' + encodeURIComponent(t.slug); });
+      marker.addTo(templeLayer);
+    });
+    if (!data.focus) {
+      const bounds = L.latLngBounds([[6.5, 68], [37.5, 97.5]]);
+      map.fitBounds(bounds, { padding: [12, 12] });
+    }
+    setTimeout(() => map.invalidateSize(), 80);
   });
 }
 
