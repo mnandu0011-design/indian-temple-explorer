@@ -18,7 +18,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 app = Flask(__name__, static_folder="static", static_url_path="/static")
-app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 60 * 60 * 24 * 30
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0  # avoid stale cached frontend JS/CSS during active development
 app.json.ensure_ascii = False
 
 from backend.auth import account_bp
