@@ -310,7 +310,7 @@ def api_tourism_yearly():
 @app.post("/api/chat")
 def api_chat():
     payload = request.get_json(silent=True) or {}
-    question = re.sub(r"\\s+", " ", str(payload.get("question", ""))).strip()[:300]
+    question = re.sub(r"\s+", " ", str(payload.get("question", ""))).strip()[:300]
     if not question:
         return jsonify({"answer": "Please ask a question about the temples on this website."}), 400
     q = question.lower()
