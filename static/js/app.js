@@ -156,19 +156,39 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
 
  // --------------------------------------------------------------- USER PROFILE
  async function viewProfile() {
-   setMeta('My Profile', 'View and update your Bharat Temple Darshan account details.');
+   setMeta('User Dashboard', 'Your Bharat Temple Darshan account dashboard.');
    app._after = () => {
      const status = $('#profile-status');
      const form = $('#profile-form');
      const show = (message, bad = false) => { status.textContent = message; status.className = 'auth-status' + (bad ? ' error' : ''); };
      if (!supabaseClient) { show('Authentication is unavailable. Please refresh.', true); return; }
      supabaseClient.auth.getUser().then(async ({ data, error }) => {
-       if (error || !data.user) { go('/login'); return; }
+       if (error || !data.user) { go('/login?next=%2Fdashboard', true); return; }
        const user = data.user;
        $('#profile-email').textContent = user.email || 'Not available';
+       $('#profile-email-copy').textContent = user.email || 'Not available';
+       $('#profile-name').textContent = user.user_metadata?.full_name || 'Temple Explorer';
+       $('#account-created').textContent = user.created_at ? new Date(user.created_at).toLocaleString() : 'Not available';
+       $('#last-sign-in').textContent = user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : 'Not available';
+       $('#email-status').textContent = user.email_confirmed_at ? 'Verified' : 'Not verified';
        const { data: profile, error: profileError } = await supabaseClient.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
        if (profileError) show('Could not load profile details: ' + profileError.message, true);
        form.elements.full_name.value = profile?.display_name || user.user_metadata?.full_name || '';
+       $('#profile-name').textContent = profile?.display_name || user.user_metadata?.full_name || 'Temple Explorer';
+       const { data: devices, error: devicesError } = await supabaseClient.from('login_devices')
+         .select('device_type,browser,operating_system,screen_width,screen_height,timezone,language,last_login_at')
+         .eq('user_id', user.id).order('last_login_at', { ascending: false }).limit(10);
+       const deviceHost = $('#login-device-list');
+       if (devicesError) {
+         deviceHost.innerHTML = '<p class="notice">Login device history is temporarily unavailable.</p>';
+       } else if (!devices?.length) {
+         deviceHost.innerHTML = '<p class="muted">No login device history is recorded yet. Sign in again to record this device.</p>';
+       } else {
+         deviceHost.innerHTML = devices.map((d) => `<article class="device-item">
+           <div><b>${esc(d.device_type || 'Device')} · ${esc(d.browser || 'Unknown browser')}</b><span>${esc(d.operating_system || 'Unknown OS')} · ${esc(d.timezone || 'Timezone unavailable')}</span></div>
+           <small>${esc(d.last_login_at ? new Date(d.last_login_at).toLocaleString() : 'Time unavailable')}${d.screen_width && d.screen_height ? ' · ' + esc(d.screen_width + ' × ' + d.screen_height) : ''}</small>
+         </article>`).join('');
+       }
        form.onsubmit = async (e) => {
          e.preventDefault();
          const fullName = form.elements.full_name.value.trim();
@@ -177,22 +197,28 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
          const { error: updateError } = await supabaseClient.from('profiles').upsert({ id: user.id, display_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' });
          if (updateError) return show('Could not save profile: ' + updateError.message, true);
          const { error: metadataError } = await supabaseClient.auth.updateUser({ data: { full_name: fullName } });
+         if (!metadataError) $('#profile-name').textContent = fullName;
          show(metadataError ? 'Profile saved, but account display details could not be refreshed: ' + metadataError.message : 'Your profile has been updated.', !!metadataError);
        };
        $('#profile-signout').onclick = async () => { const { error: signoutError } = await supabaseClient.auth.signOut(); if (signoutError) show(signoutError.message, true); else go('/login'); };
-     });
+     }).catch(() => show('Could not load your account. Please sign in again.', true));
    };
-   return `<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/" data-link>Home</a> / My Profile</div><h1>My Profile</h1><p>Manage your Bharat Temple Darshan account.</p></div></div>
-   <section class="block"><div class="wrap auth-wrap"><div class="card auth-card">
-     <div class="auth-heading"><span class="eyebrow">YOUR ACCOUNT</span><h2>Profile details</h2></div>
-     <p><b>Email address</b><br><span id="profile-email">Loading…</span></p>
-     <form id="profile-form" class="auth-form"><label>Full name<input name="full_name" maxlength="100" autocomplete="name" required></label><button class="btn btn-gold" type="submit">Save profile</button></form>
-     <p id="profile-status" class="auth-status" aria-live="polite"></p>
-     <p><a class="text-btn" href="/login?mode=forgot" data-link>Change forgotten password</a></p>
-     <button id="profile-signout" class="btn btn-ghost btn-sm" type="button">Sign out</button>
-   </div></div></section>`;
+   return `<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/" data-link>Home</a> / User Dashboard</div><h1>My Dashboard</h1><p>Your personal Bharat Temple Darshan account.</p></div></div>
+   <section class="block"><div class="wrap dashboard-wrap">
+     <div class="dashboard-welcome card"><span class="eyebrow">WELCOME BACK</span><h2 id="profile-name">Loading your account…</h2><p id="profile-email">Loading email…</p><span class="account-pill">Personal account</span></div>
+     <div class="dashboard-grid">
+       <section class="card dashboard-card"><div class="dash-card-head"><span class="eyebrow">ACCOUNT INFORMATION</span><h2>Account details</h2></div>
+         <dl class="account-details"><div><dt>Email address</dt><dd id="profile-email-copy">Loading…</dd></div><div><dt>Email verification</dt><dd id="email-status">Checking…</dd></div><div><dt>Account created</dt><dd id="account-created">Loading…</dd></div><div><dt>Last sign in</dt><dd id="last-sign-in">Loading…</dd></div></dl>
+       </section>
+       <section class="card dashboard-card"><div class="dash-card-head"><span class="eyebrow">EDIT PROFILE</span><h2>Personal details</h2></div>
+         <form id="profile-form" class="auth-form"><label>Full name<input name="full_name" maxlength="100" autocomplete="name" required></label><button class="btn btn-gold" type="submit">Save profile</button></form>
+         <p id="profile-status" class="auth-status" aria-live="polite"></p>
+       </section>
+     </div>
+     <section class="card dashboard-card device-card"><div class="dash-card-head"><span class="eyebrow">SECURITY</span><h2>Login device information</h2><p>Recent devices used to sign in to this account.</p></div><div id="login-device-list"><p class="muted">Loading device history…</p></div></section>
+     <div class="dashboard-actions"><a class="btn btn-ghost" href="/login?mode=forgot" data-link>Change password</a><button id="profile-signout" class="btn btn-ghost" type="button">Sign out</button></div>
+   </div></section>`;
  }
- 
  // --------------------------------------------------------------- AUTHENTICATION
  async function viewLogin() {
    setMeta('Login', 'Sign in or create a Bharat Temple Darshan account.');
@@ -218,13 +244,13 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
        const { data, error } = await supabaseClient.auth.signInWithPassword({ email: fd.get('email'), password: fd.get('password') });
        if (error) return show(error.message, true);
        await saveLoginDevice(data.user);
-       show('Signed in successfully.'); setTimeout(() => go('/'), 500);
+       show('Signed in successfully.'); setTimeout(() => go('/dashboard'), 500);
      };
      $('#auth-signup').onsubmit = async (e) => {
        e.preventDefault(); const fd = new FormData(e.currentTarget); show('Sending confirmation email…');
        const { data, error } = await supabaseClient.auth.signUp({ email: fd.get('email'), password: fd.get('password'), options: { data: { full_name: fd.get('full_name') }, emailRedirectTo: location.origin + '/login?confirmed=1' } });
        if (error) return show(error.message, true);
-       show(data.session ? 'Account created. You are signed in.' : 'Account created. Check your email and click the confirmation link before signing in.');
+       if (data.session && data.user) { await saveLoginDevice(data.user); show('Account created. Opening your dashboard…'); setTimeout(() => go('/dashboard'), 500); } else { show('Account created. Check your email and click the confirmation link before signing in.'); }
      };
      $('#auth-forgot').onsubmit = async (e) => {
        e.preventDefault(); const fd = new FormData(e.currentTarget); show('Sending password reset link…');
@@ -287,6 +313,7 @@ const routes = [
   [/^\/about\/?$/, viewAbout, 'about'],
   [/^\/login\/?$/, viewLogin, 'login'],
   [/^\/profile\/?$/, viewProfile, 'login'],
+  [/^\/dashboard\/?$/, viewProfile, 'login'],
 ];
 function go(url, replace = false) { history[replace ? 'replaceState' : 'pushState']({}, '', url); render(); }
 async function render(restoreScroll = false) {
