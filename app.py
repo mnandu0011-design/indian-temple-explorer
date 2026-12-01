@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_from_directory
+from backend.ai_assistant import answer_temple_question
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -327,13 +328,23 @@ def api_chat():
             scored.append((score_value, t))
     scored.sort(key=lambda x: x[0], reverse=True)
     if scored:
+        # Use the AI only after matching the question to a temple in this website.
+        # The assistant receives only this project's temple JSON and optional sheet rows.
+        try:
+            ai_answer = answer_temple_question(question, TEMPLES)
+        except Exception:
+            ai_answer = None
+        if ai_answer:
+            return jsonify({"answer": ai_answer, "source": "website-temple-data"})
         t = scored[0][1]
         answer = f"{t['name']} is in {t['city']}, {t['state']}. {t.get('summary','')} Deity/significance: {t.get('deity','Information not listed')}."
         if any(x in q for x in ("history","historical","built","century")):
             answer += " Historical background: " + " ".join(t.get("history", {}).get("documented", [])[:2])
         if any(x in q for x in ("festival","celebration")):
             answer += " Festivals: " + "; ".join(f.get("n","") for f in t.get("festivals", []))
-        return jsonify({"answer": answer.strip()})
+        return jsonify({"answer": answer.strip(), "source": "website-temple-data"})
+    if any(word in q for word in ("temple", "temples", "darshan", "deity", "festival", "pilgrimage")):
+        return jsonify({"answer": "Which temple would you like to know about? I can answer about the 10 temples featured on this website.", "in_scope": True})
     return jsonify({"answer": "I can answer only questions about the temples and temple information published on Bharat Temple Darshan. Try asking about a featured temple, its location, history, deity, festivals, or the number of temples on this website.", "in_scope": False})
 
 
