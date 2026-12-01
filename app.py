@@ -132,8 +132,8 @@ def tourism_row(key):
 
 
 def public_row# ----------------------------------------------------------- account backend
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://snhxezwyymoyhpecrucj").rstrip("/")
-SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://snhxezwyymoyhpecrucj.supabase.co").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_1-YLmqurY-339E_nho5zbQ_gEId6giE")
 
 
 def supabase_call(path, access_token, method="GET", payload=None, prefer=None):
