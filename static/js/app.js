@@ -28,6 +28,19 @@ async function api(path) {
   if (!path.startsWith('/api/search')) cache.set(path, data);
   return data;
 }
+async function accountApi(path, options = {}) {
+  if (!supabaseClient) throw new Error('Account service is unavailable.');
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session?.access_token) throw new Error('Please sign in to continue.');
+  const response = await fetch(path, {
+    method: options.method || 'GET',
+    headers: { Accept: 'application/json', Authorization: 'Bearer ' + session.access_token, ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Account request failed (' + response.status + ').');
+  return data;
+}
 const debounce = (fn, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const fmt = (n) => (n == null || n === '' ? 'n/a' : Number(n).toLocaleString('en-IN'));
 const qs = () => new URLSearchParams(location.search);
@@ -158,50 +171,41 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
  async function viewProfile() {
    setMeta('User Dashboard', 'Your Bharat Temple Darshan account dashboard.');
    app._after = () => {
-     const status = $('#profile-status');
-     const form = $('#profile-form');
+     const status = $('#profile-status'), form = $('#profile-form');
      const show = (message, bad = false) => { status.textContent = message; status.className = 'auth-status' + (bad ? ' error' : ''); };
-     if (!supabaseClient) { show('Authentication is unavailable. Please refresh.', true); return; }
-     supabaseClient.auth.getUser().then(async ({ data, error }) => {
-       if (error || !data.user) { go('/login?next=%2Fdashboard', true); return; }
-       const user = data.user;
-       $('#profile-email').textContent = user.email || 'Not available';
-       $('#profile-email-copy').textContent = user.email || 'Not available';
-       $('#profile-name').textContent = user.user_metadata?.full_name || 'Temple Explorer';
-       $('#account-created').textContent = user.created_at ? new Date(user.created_at).toLocaleString() : 'Not available';
-       $('#last-sign-in').textContent = user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : 'Not available';
-       $('#email-status').textContent = user.email_confirmed_at ? 'Verified' : 'Not verified';
-       const { data: profile, error: profileError } = await supabaseClient.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
-       if (profileError) show('Could not load profile details: ' + profileError.message, true);
-       form.elements.full_name.value = profile?.display_name || user.user_metadata?.full_name || '';
-       $('#profile-name').textContent = profile?.display_name || user.user_metadata?.full_name || 'Temple Explorer';
-       const { data: devices, error: devicesError } = await supabaseClient.from('login_devices')
-         .select('device_type,browser,operating_system,screen_width,screen_height,timezone,language,last_login_at')
-         .eq('user_id', user.id).order('last_login_at', { ascending: false }).limit(10);
-       const deviceHost = $('#login-device-list');
-       if (devicesError) {
-         deviceHost.innerHTML = '<p class="notice">Login device history is temporarily unavailable.</p>';
-       } else if (!devices?.length) {
-         deviceHost.innerHTML = '<p class="muted">No login device history is recorded yet. Sign in again to record this device.</p>';
-       } else {
-         deviceHost.innerHTML = devices.map((d) => `<article class="device-item">
-           <div><b>${esc(d.device_type || 'Device')} · ${esc(d.browser || 'Unknown browser')}</b><span>${esc(d.operating_system || 'Unknown OS')} · ${esc(d.timezone || 'Timezone unavailable')}</span></div>
-           <small>${esc(d.last_login_at ? new Date(d.last_login_at).toLocaleString() : 'Time unavailable')}${d.screen_width && d.screen_height ? ' · ' + esc(d.screen_width + ' × ' + d.screen_height) : ''}</small>
-         </article>`).join('');
+     (async () => {
+       try {
+         const account = await accountApi('/api/account');
+         const user = account.user, profile = account.profile || {};
+         $('#profile-email').textContent = user.email || 'Not available';
+         $('#profile-email-copy').textContent = user.email || 'Not available';
+         $('#profile-name').textContent = profile.display_name || user.user_metadata?.full_name || 'Temple Explorer';
+         $('#account-created').textContent = user.created_at ? new Date(user.created_at).toLocaleString() : 'Not available';
+         $('#last-sign-in').textContent = user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : 'Not available';
+         $('#email-status').textContent = user.email_confirmed_at ? 'Verified' : 'Not verified';
+         form.elements.full_name.value = profile.display_name || user.user_metadata?.full_name || '';
+         const { devices } = await accountApi('/api/account/devices');
+         const deviceHost = $('#login-device-list');
+         deviceHost.innerHTML = devices.length ? devices.map(d => `<article class="device-item"><div><b>${esc(d.device_type || 'Device')} · ${esc(d.browser || 'Unknown browser')}</b><span>${esc(d.operating_system || 'Unknown OS')} · ${esc(d.timezone || 'Timezone unavailable')}</span></div><small>${esc(d.last_login_at ? new Date(d.last_login_at).toLocaleString() : 'Time unavailable')}${d.screen_width && d.screen_height ? ' · ' + esc(d.screen_width + ' × ' + d.screen_height) : ''}</small></article>`).join('') : '<p class="muted">No login device history recorded yet. Sign in again to record this device.</p>';
+       } catch (error) {
+         show(error.message, true);
+         if (/sign in|token|authorization/i.test(error.message)) go('/login?next=%2Fdashboard', true);
        }
-       form.onsubmit = async (e) => {
-         e.preventDefault();
-         const fullName = form.elements.full_name.value.trim();
-         if (!fullName) return show('Please enter your name.', true);
-         show('Saving profile…');
-         const { error: updateError } = await supabaseClient.from('profiles').upsert({ id: user.id, display_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-         if (updateError) return show('Could not save profile: ' + updateError.message, true);
-         const { error: metadataError } = await supabaseClient.auth.updateUser({ data: { full_name: fullName } });
-         if (!metadataError) $('#profile-name').textContent = fullName;
-         show(metadataError ? 'Profile saved, but account display details could not be refreshed: ' + metadataError.message : 'Your profile has been updated.', !!metadataError);
-       };
-       $('#profile-signout').onclick = async () => { const { error: signoutError } = await supabaseClient.auth.signOut(); if (signoutError) show(signoutError.message, true); else go('/login'); };
-     }).catch(() => show('Could not load your account. Please sign in again.', true));
+     })();
+     form.onsubmit = async (e) => {
+       e.preventDefault();
+       const fullName = form.elements.full_name.value.trim();
+       if (!fullName) return show('Please enter your name.', true);
+       if (fullName.length > 100) return show('Name must be 100 characters or fewer.', true);
+       show('Saving profile…');
+       try {
+         await accountApi('/api/account/profile', { method: 'PUT', body: { display_name: fullName } });
+         const { error } = await supabaseClient.auth.updateUser({ data: { full_name: fullName } });
+         $('#profile-name').textContent = fullName;
+         show(error ? 'Profile saved. Account display name will refresh after your next sign in.' : 'Your profile has been updated.', false);
+       } catch (error) { show(error.message, true); }
+     };
+     $('#profile-signout').onclick = async () => { const { error } = await supabaseClient.auth.signOut(); if (error) show(error.message, true); else go('/login'); };
    };
    return `<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/" data-link>Home</a> / User Dashboard</div><h1>My Dashboard</h1><p>Your personal Bharat Temple Darshan account.</p></div></div>
    <section class="block"><div class="wrap dashboard-wrap">
@@ -285,7 +289,8 @@ function closeNav() { navEl.classList.remove('open'); navBtn.setAttribute('aria-
    const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Other';
    const device_type = /Mobi|Android/i.test(ua) ? 'mobile' : /iPad|Tablet/i.test(ua) ? 'tablet' : 'desktop';
    const operating_system = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Other';
-   await supabaseClient.from('login_devices').insert({ user_id:user.id, device_type, browser, operating_system, screen_width:Math.min(screen.width || 0,10000), screen_height:Math.min(screen.height || 0,10000), timezone:Intl.DateTimeFormat().resolvedOptions().timeZone, language:(navigator.language || '').slice(0,35), user_agent:ua.slice(0,500) });
+   try { await accountApi('/api/account/devices', { method: 'POST', body: { device_type, browser, operating_system, screen_width: Math.min(screen.width || 0, 10000), screen_height: Math.min(screen.height || 0, 10000), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, language: (navigator.language || '').slice(0, 35), user_agent: ua.slice(0, 500) } }); }
+   catch (error) { console.warn('Could not record login device:', error.message); }
  }
  
  // ----------------------------------------------------------- TEMPLE CHAT
