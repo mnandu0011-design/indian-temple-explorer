@@ -6,7 +6,11 @@ and the original CSV files (read-only, values are never modified).
 """
 import csv
 import json
+import os
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_from_directory
@@ -127,7 +131,124 @@ def tourism_row(key):
     return None
 
 
-def public_row(r):
+def public_row# ----------------------------------------------------------- account backend
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://snhxezwyymoyhpecrucj").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+
+
+def supabase_call(path, access_token, method="GET", payload=None):
+    if not SUPABASE_PUBLISHABLE_KEY:
+        raise RuntimeError("Backend is missing SUPABASE_PUBLISHABLE_KEY configuration.")
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(
+        SUPABASE_URL + path,
+        data=body,
+        method=method,
+        headers={
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": "Bearer " + access_token,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as response:
+            raw = response.read().decode("utf-8")
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        try:
+            message = json.loads(detail).get("message") or json.loads(detail).get("msg") or "Supabase rejected the request."
+        except (ValueError, AttributeError):
+            message = "Supabase rejected the request."
+        raise ValueError(message) from exc
+
+
+def authenticated_user():
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None, (jsonify({"error": "Please sign in to access this page."}), 401)
+    token = header[7:].strip()
+    if not token or len(token) > 8192:
+        return None, (jsonify({"error": "Invalid sign-in token."}), 401)
+    try:
+        user = supabase_call("/auth/v1/user", token)
+        if not user or not user.get("id"):
+            return None, (jsonify({"error": "Your session is not valid. Please sign in again."}), 401)
+        return (user, token), None
+    except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        return None, (jsonify({"error": "Could not verify your session: " + str(exc)}), 401)
+
+
+@app.get("/api/account")
+def api_account():
+    auth, error = authenticated_user()
+    if error:
+        return error
+    user, token = auth
+    try:
+        query = urllib.parse.urlencode({"select": "display_name,created_at,updated_at", "id": "eq." + user["id"], "limit": "1"})
+        rows = supabase_call("/rest/v1/profiles?" + query, token)
+        return jsonify({"user": user, "profile": rows[0] if rows else None})
+    except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        return jsonify({"error": "Could not load account details: " + str(exc)}), 502
+
+
+@app.put("/api/account/profile")
+def api_update_profile():
+    auth, error = authenticated_user()
+    if error:
+        return error
+    user, token = auth
+    payload = request.get_json(silent=True) or {}
+    display_name = str(payload.get("display_name", "")).strip()
+    if not display_name or len(display_name) > 100:
+        return jsonify({"error": "Name is required and must be 100 characters or fewer."}), 400
+    try:
+        query = urllib.parse.urlencode({"on_conflict": "id"})
+        supabase_call("/rest/v1/profiles?" + query, token, "POST", {
+            "id": user["id"], "display_name": display_name
+        })
+        return jsonify({"ok": True, "display_name": display_name})
+    except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        return jsonify({"error": "Could not save profile: " + str(exc)}), 502
+
+
+@app.get("/api/account/devices")
+def api_account_devices():
+    auth, error = authenticated_user()
+    if error:
+        return error
+    user, token = auth
+    try:
+        params = urllib.parse.urlencode({
+            "select": "device_type,browser,operating_system,screen_width,screen_height,timezone,language,last_login_at",
+            "user_id": "eq." + user["id"], "order": "last_login_at.desc", "limit": "10"
+        })
+        rows = supabase_call("/rest/v1/login_devices?" + params, token)
+        return jsonify({"devices": rows or []})
+    except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        return jsonify({"error": "Could not load login devices: " + str(exc)}), 502
+
+
+@app.post("/api/account/devices")
+def api_record_device():
+    auth, error = authenticated_user()
+    if error:
+        return error
+    user, token = auth
+    payload = request.get_json(silent=True) or {}
+    allowed = ("device_type", "browser", "operating_system", "screen_width", "screen_height", "timezone", "language", "user_agent")
+    device = {key: payload.get(key) for key in allowed if payload.get(key) is not None}
+    device["user_id"] = user["id"]
+    try:
+        supabase_call("/rest/v1/login_devices", token, "POST", device)
+        return jsonify({"ok": True}), 201
+    except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        return jsonify({"error": "Could not record login device: " + str(exc)}), 502
+
+
+(r):
     return {k: v for k, v in r.items() if not k.startswith("_")}
 
 
